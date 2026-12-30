@@ -1,0 +1,6 @@
+schema = 1
+
+[requirements]
+tools = ["node", "npm"]
+files = ["package.json", "src/index.js"]
+env = ["DEMO_MODE"]
