@@ -91,6 +91,7 @@ class DoctorTests(unittest.TestCase):
         report = render(
             [
                 Result("a", "system", Status.PASS, "ok"),
+                Result("w", "extension", Status.WARN, "heads up", "review it"),
                 Result("b", "runtime", Status.FAIL, "bad", "fix it"),
                 Result("c", "network", Status.SKIP, "skipped"),
             ],
@@ -99,10 +100,13 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("<main>", report)
         self.assertIn("<caption>Diagnostic check results</caption>", report)
         self.assertIn('<th scope="col">Status</th>', report)
-        self.assertIn("Total: 3 | Passed: 1 | Failed: 1 | Skipped: 1", report)
+        self.assertIn("Total: 4 | Passed: 1 | Warnings: 1 | Failed: 1 | Skipped: 1", report)
         self.assertIn(">PASS<", report)
+        self.assertIn(">WARN<", report)
         self.assertIn(">FAIL<", report)
         self.assertIn(">SKIP<", report)
+        self.assertIn('class="status-warn"', report)
+        self.assertIn(".status-warn .status{", report)
         self.assertIn("<style>", report)
         self.assertNotIn("<script", report)
         self.assertNotIn("http://", report)

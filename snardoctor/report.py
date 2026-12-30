@@ -10,7 +10,7 @@ def render(results: list[Result], format_: str) -> str:
     if format_ == "json":
         return json.dumps({"schema": 1, "results": [asdict(r) for r in results]}, indent=2)
     if format_ == "html":
-        counts = {"PASS": 0, "FAIL": 0, "SKIP": 0}
+        counts = {"PASS": 0, "WARN": 0, "FAIL": 0, "SKIP": 0}
         for r in results:
             status_text = str(r.status).upper()
             if status_text in counts:
@@ -35,12 +35,13 @@ def render(results: list[Result], format_: str) -> str:
             "thead th{background:#f0f4f8}"
             ".status{font-weight:700;white-space:nowrap}"
             ".status-pass .status{color:#166534}"
+            ".status-warn .status{color:#9a3412}"
             ".status-fail .status{color:#991b1b}"
-            ".status-skip .status{color:#854d0e}"
+            ".status-skip .status{color:#475569}"
         )
         summary = (
             f'<p id="report-summary" role="status">'
-            f"Total: {len(results)} | Passed: {counts['PASS']} | Failed: {counts['FAIL']} | Skipped: {counts['SKIP']}"
+            f"Total: {len(results)} | Passed: {counts['PASS']} | Warnings: {counts['WARN']} | Failed: {counts['FAIL']} | Skipped: {counts['SKIP']}"
             "</p>"
         )
         return (
