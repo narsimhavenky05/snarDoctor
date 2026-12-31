@@ -70,9 +70,47 @@ class DoctorTests(unittest.TestCase):
             self.assertEqual(result.status, Status.PASS)
 
     def test_html_escaped(self):
-        report = render([Result("x", "test", Status.FAIL, "<script>alert(1)</script>")], "html")
+        report = render(
+            [
+                Result(
+                    'x"><script>alert(1)</script>',
+                    "test",
+                    Status.FAIL,
+                    "<script>alert(1)</script>",
+                    '<img src=x onerror="alert(2)">',
+                )
+            ],
+            "html",
+        )
         self.assertNotIn("<script>", report)
-        self.assertIn("&lt;script&gt;", report)
+        self.assertNotIn("<img ", report)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", report)
+        self.assertIn("&lt;img src=x onerror=&quot;alert(2)&quot;&gt;", report)
+
+    def test_html_report_accessibility_and_summary(self):
+        report = render(
+            [
+                Result("a", "system", Status.PASS, "ok"),
+                Result("w", "extension", Status.WARN, "heads up", "review it"),
+                Result("b", "runtime", Status.FAIL, "bad", "fix it"),
+                Result("c", "network", Status.SKIP, "skipped"),
+            ],
+            "html",
+        )
+        self.assertIn("<main>", report)
+        self.assertIn("<caption>Diagnostic check results</caption>", report)
+        self.assertIn('<th scope="col">Status</th>', report)
+        self.assertIn("Total: 4 | Passed: 1 | Warnings: 1 | Failed: 1 | Skipped: 1", report)
+        self.assertIn(">PASS<", report)
+        self.assertIn(">WARN<", report)
+        self.assertIn(">FAIL<", report)
+        self.assertIn(">SKIP<", report)
+        self.assertIn('class="status-warn"', report)
+        self.assertIn(".status-warn .status{", report)
+        self.assertIn("<style>", report)
+        self.assertNotIn("<script", report)
+        self.assertNotIn("http://", report)
+        self.assertNotIn("https://", report)
 
     def test_json_contract(self):
         output = render(run(self.root, Contract()), "json")
