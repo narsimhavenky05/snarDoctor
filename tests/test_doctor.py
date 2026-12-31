@@ -36,6 +36,51 @@ class DoctorTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 self.contract("schema=1\n[requirements]\n" + value)
 
+    def test_oversized_contract_rejected(self):
+        oversized = 'schema=1\n[requirements]\n#' + ('a' * 65536)
+        with self.assertRaisesRegex(ValueError, "64 KiB"):
+            self.contract(oversized)
+
+    def test_malformed_toml_rejected(self):
+        with self.assertRaises(ValueError):
+            self.contract("schema = [broken")
+
+    def test_absolute_file_paths_rejected(self):
+        for absolute in ("/etc/passwd", "C:/Windows/win.ini", "C:\\Windows\\win.ini"):
+            with self.subTest(path=absolute), self.assertRaises(ValueError):
+                self.contract(f"schema=1\n[requirements]\nfiles=['{absolute}']")
+
+    def test_duplicate_values_deduplicated(self):
+        c = self.contract(
+            'schema=1\n[requirements]\n'
+            'tools=["git","python","git"]\n'
+            'env=["FOO","BAR","FOO"]\n'
+            'files=["README.md","README.md"]\n'
+            'ports=[3000,8000,3000]\n'
+            'services=[5432,5432]\n'
+        )
+        self.assertEqual(c.tools, ("git", "python"))
+        self.assertEqual(c.env, ("FOO", "BAR"))
+        self.assertEqual(c.files, ("README.md",))
+        self.assertEqual(c.ports, (3000, 8000))
+        self.assertEqual(c.services, (5432,))
+
+    def test_symlink_outside_project_fails(self):
+        with tempfile.TemporaryDirectory() as external_dir:
+            outside = Path(external_dir).resolve() / "secret.txt"
+            outside.write_text("outside-secret", encoding="utf-8")
+            link = self.root / "escape.txt"
+            try:
+                link.symlink_to(outside)
+            except OSError:
+                with patch.object(Path, "resolve", return_value=outside):
+                    result = run(self.root, Contract(files=("escape.txt",)))[-1]
+            else:
+                result = run(self.root, Contract(files=("escape.txt",)))[-1]
+            self.assertEqual(result.status, Status.FAIL)
+            self.assertIn("outside project", result.message)
+            self.assertNotIn("outside-secret", result.message)
+
     def test_missing_file(self):
         result = run(self.root, Contract(files=("missing.txt",)))[-1]
         self.assertEqual(result.status, Status.FAIL)
